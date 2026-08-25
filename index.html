@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vòng quay giải mật mã - Chế độ Đố vui</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+      margin: 0;
+    }
+    .container {
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+      padding: 24px;
+      max-width: 620px;
+      width: 100%;
+      text-align: center;
+    }
+    h2 { margin-top: 0; color: #2563eb; }
+    
+    .display-panel {
+      display: flex;
+      justify-content: space-around;
+      background: #f1f5f9;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 20px;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .val-deg { color: #2563eb; }
+    .val-rad { color: #059669; }
+    .hidden-val { 
+      color: #dc2626 !important; 
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
+
+    svg {
+      touch-action: none;
+      user-select: none;
+      background: #ffffff;
+      border-radius: 50%;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+    }
+    
+    .controls {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    button {
+      padding: 9px 16px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    button:hover {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .btn-reveal {
+      background: #10b981;
+      color: white;
+      border-color: #10b981;
+    }
+    .btn-reveal:hover {
+      background: #059669;
+      border-color: #059669;
+    }
+    .slider-container {
+      margin-top: 20px;
+      width: 100%;
+    }
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+    .status-badge {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: #fef3c7;
+      color: #d97706;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>🎯 Vòng Quay Giải Mật Mã</h2>
+  <span class="status-badge" id="statusBadge">🔒 Đáp án đang bị ẩn - Hãy quan sát hình và đoán!</span>
+  
+  <div class="display-panel">
+    <div>Góc độ: <span id="degText" class="hidden-val">???</span></div>
+    <div>Radian: <span id="radText" class="hidden-val">???</span></div>
+    <div>Vòng quay: <span id="revText" class="hidden-val">???</span></div>
+  </div>
+
+  <svg id="wheel" width="340" height="340" viewBox="-170 -170 340 340">
+    <!-- Hệ trục tọa độ -->
+    <line x1="-150" y1="0" x2="150" y2="0" stroke="#cbd5e1" stroke-width="2" />
+    <line x1="0" y1="-150" x2="0" y2="150" stroke="#cbd5e1" stroke-width="2" />
+    <text x="140" y="-8" fill="#64748b" font-size="12">x</text>
+    <text x="8" y="-140" fill="#64748b" font-size="12">y</text>
+
+    <!-- Vòng tròn gốc -->
+    <circle cx="0" cy="0" r="120" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4" />
+    
+    <!-- Đường xoắn ốc chỉ chiều & số vòng quay -->
+    <path id="spiralPath" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round" />
+
+    <!-- Tia cuối -->
+    <line id="terminalRay" x1="0" y1="0" x2="120" y2="0" stroke="#2563eb" stroke-width="4" stroke-linecap="round" />
+    
+    <!-- Điểm mút điều khiển -->
+    <circle id="handle" cx="120" cy="0" r="9" fill="#ef4444" />
+  </svg>
+
+  <div class="slider-container">
+    <input type="range" id="angleSlider" min="-720" max="720" value="0" step="15">
+  </div>
+
+  <div class="controls">
+    <!-- Nút mở đáp án -->
+    <button class="btn-reveal" onclick="toggleReveal()">👁️ Hiện / Ẩn Đáp Án</button>
+    
+    <!-- Các nút tạo thử thách ngẫu nhiên / có sẵn -->
+    <button onclick="setChallenge(450)">Mật mã 1</button>
+    <button onclick="setChallenge(-270)">Mật mã 2</button>
+    <button onclick="setChallenge(-135)">Mật mã 3</button>
+    <button onclick="randomChallenge()" style="background: #f1f5f9;">🎲 Đố góc ngẫu nhiên</button>
+    <button onclick="resetWheel()" style="border-color: #ef4444; color: #ef4444;">Đặt lại</button>
+  </div>
+</div>
+
+<script>
+  let currentAngle = 0;
+  let isRevealed = false;
+  const radius = 120;
+  
+  const terminalRay = document.getElementById('terminalRay');
+  const handle = document.getElementById('handle');
+  const spiralPath = document.getElementById('spiralPath');
+  const degText = document.getElementById('degText');
+  const radText = document.getElementById('radText');
+  const revText = document.getElementById('revText');
+  const slider = document.getElementById('angleSlider');
+  const statusBadge = document.getElementById('statusBadge');
+
+  function updateVisual(angle) {
+    currentAngle = angle;
+    slider.value = angle;
+
+    const rad = (angle * Math.PI) / 180;
+    const endX = radius * Math.cos(-rad);
+    const endY = radius * Math.sin(-rad);
+
+    terminalRay.setAttribute('x2', endX);
+    terminalRay.setAttribute('y2', endY);
+    handle.setAttribute('cx', endX);
+    handle.setAttribute('cy', endY);
+
+    // Vẽ xoắn ốc biểu thị chiều quay
+    let pathD = 'M 30 0 ';
+    const steps = Math.abs(angle);
+    const sign = angle >= 0 ? 1 : -1;
+    for (let i = 0; i <= steps; i += 5) {
+      const currentRad = (i * sign * Math.PI) / 180;
+      const currentR = 30 + (i / 720) * 70;
+      const x = currentR * Math.cos(-currentRad);
+      const y = currentR * Math.sin(-currentRad);
+      pathD += `L ${x} ${y} `;
+    }
+    spiralPath.setAttribute('d', pathD);
+    spiralPath.setAttribute('stroke', angle >= 0 ? '#2563eb' : '#ef4444');
+
+    renderText();
+  }
+
+  function renderText() {
+    if (isRevealed) {
+      degText.textContent = `${currentAngle > 0 ? '+' : ''}${currentAngle}°`;
+      degText.className = "val-deg";
+      
+      radText.textContent = `${(currentAngle * Math.PI / 180).toFixed(2)} rad`;
+      radText.className = "val-rad";
+      
+      revText.textContent = `${(currentAngle / 360).toFixed(2)} vòng`;
+      revText.className = "";
+      
+      statusBadge.textContent = "🔓 Đã mở đáp án!";
+      statusBadge.style.background = "#d1fae5";
+      statusBadge.style.color = "#047857";
+    } else {
+      degText.textContent = "???";
+      degText.className = "hidden-val";
+      
+      radText.textContent = "???";
+      radText.className = "hidden-val";
+      
+      revText.textContent = "???";
+      revText.className = "hidden-val";
+      
+      statusBadge.textContent = "🔒 Đáp án đang bị ẩn - Hãy quan sát hình và đoán!";
+      statusBadge.style.background = "#fef3c7";
+      statusBadge.style.color = "#d97706";
+    }
+  }
+
+  function toggleReveal() {
+    isRevealed = !isRevealed;
+    renderText();
+  }
+
+  function setChallenge(deg) {
+    isRevealed = false; // Tự động ẩn khi ra đề mới
+    updateVisual(deg);
+  }
+
+  function randomChallenge() {
+    // Tạo góc ngẫu nhiên là bội số của 30 hoặc 45 độ từ -720 đến 720
+    const angles = [-630, -540, -450, -360, -315, -270, -225, -180, -135, -90, -45, 45, 90, 135, 180, 225, 270, 315, 360, 450, 540, 630];
+    const rand = angles[Math.floor(Math.random() * angles.length)];
+    setChallenge(rand);
+  }
+
+  function resetWheel() {
+    isRevealed = true;
+    updateVisual(0);
+  }
+
+  slider.addEventListener('input', (e) => {
+    updateVisual(parseInt(e.target.value));
+  });
+
+  // Khởi chạy ban đầu
+  updateVisual(0);
+</script>
+</body>
+</html>
